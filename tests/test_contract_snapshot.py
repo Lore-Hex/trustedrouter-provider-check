@@ -33,8 +33,8 @@ assert set(ADAPTED) == {"model_deadlines"}
 # sides of that one call-site adaptation so neither can drift silently.
 _CALLSITE_SOURCE_ADAPTATIONS = {
     "leaderboard.aggregate_leaderboard": {
-        "production": "650cbe204f0fd8302030fa7cb1929cb44816b3205f4f27e801b6b4f4d979257d",
-        "public": "b1f3086fbd65f3a314bc6a651db4bf5fd0b6a7b21e5cd47e57600b6d67f655d1",
+        "production": "d0ebeefb7a6f9113e3e44a98f9559aa6a68367823f4b62a9125f3b263f5c7403",
+        "public": "21f62a0b47e5fb0babd8682194082b0a74154531eb12d95b1c83435bb4eda527",
     }
 }
 
@@ -65,6 +65,9 @@ _UNHASHED_PROVENANCE_ALLOWLIST: dict[str, str] = {
     "model_deadlines_fallback": "This public-package adaptation is pinned by exported deadline replay.",
     "MONITOR_CONFIGURATION_ERROR_TYPES": "The snapshot marker table pins this constant's complete value.",
     "_ACCOUNT_QUOTA_MARKERS": "The snapshot marker table pins this constant's complete value.",
+    "_ACCOUNT_FUNDING_MARKERS": "The funding subset of the exported quota markers is checked below.",
+    "_ACCOUNT_FUNDING_TYPES": "The funding type set and its ownership are checked below.",
+    "is_provider_funding_failure": "The upstream helper hash and prepaid/BYOK decisions are checked below.",
     "_CAPABILITY_FIELDS": "The catalog frozenset replay pins this constant's complete value.",
     "_CAPABILITY_V2_OPTIONAL_FIELDS": "The catalog frozenset replay pins this constant's complete value.",
     "_CAPACITY_SCOPES": "The catalog frozenset replay pins this constant's complete value.",
@@ -184,6 +187,35 @@ def test_snapshot_is_internally_consistent(contract_data: dict[str, Any]) -> Non
     expected = unhashed.pop("contract_version")
     canonical = json.dumps(unhashed, sort_keys=True, separators=(",", ":"))
     assert hashlib.sha256(canonical.encode()).hexdigest() == expected
+
+
+def test_funding_contract(contract_data: dict[str, Any]) -> None:
+    markers = set(contract_data["markers"]["account_quota_markers"])
+    assert set(contract._ACCOUNT_FUNDING_MARKERS) == markers - {
+        "account quota",
+        "billing quota",
+        "monthly spend",
+        "quota exceeded for quota metric",
+    }
+    assert contract._ACCOUNT_FUNDING_TYPES == {
+        "billing_hard_limit_reached",
+        "insufficient_balance",
+        "insufficient_quota",
+        "payment_required",
+        "prepaid_credit_exhausted",
+        "provider_funding",
+    }
+    source = _normalized_source(contract.is_provider_funding_failure)
+    assert hashlib.sha256(source.encode()).hexdigest() == (
+        "3ef34df24b15946e844103947e08380cee0564f157d3f759ba535b34949314b0"
+    )
+    for kind in contract._ACCOUNT_FUNDING_TYPES:
+        for usage, owner in [("prepaid", "trustedrouter"), ("BYOK", "customer")]:
+            result = contract.classify_provider_failure(
+                status="error", error_type=kind, error_status=400, usage_type=usage
+            )
+            assert result.owner.value == owner
+            assert not result.counts_toward_provider_availability
 
 
 def test_copy_fidelity(contract_data: dict[str, Any]) -> None:
