@@ -743,15 +743,22 @@ def _rotation_max_tokens(provider: str, model: str) -> int:
     model_l = model.lower()
     if "/o1" in model_l or "/o3" in model_l or "/o4" in model_l or "/gpt-5" in model_l:
         return 512
-    gemini = re.search(r"(?:^|/)gemini-(\d+)(?:\.(\d+))?(?:-|$)", model_l)
-    if gemini and (int(gemini.group(1)), int(gemini.group(2) or 0)) >= (2, 5):
-        # Every Gemini release since 2.5 thinks before visible content; hidden
-        # thinking consumes the budget but is absent from usage, so 16 yields
-        # empty_stream or finish_reason=length. Live verification on
-        # 2026-07-19 showed 2048 works; keep generous headroom. Match by
-        # version, not by a list of releases: a list silently left Gemini 4
-        # (thinking cannot be disabled on AI Studio) at 16 tokens.
-        return 2048
+    if re.search(r"(?:^|/)gemini(?:-|$)", model_l):
+        gemini = re.search(r"(?:^|/)gemini-(\d+)(?:\.(\d+))?(?:-|$)", model_l)
+        if gemini is None or (int(gemini.group(1)), int(gemini.group(2) or 0)) >= (2, 5):
+            # Every Gemini release since 2.5 thinks before visible content;
+            # hidden thinking consumes the budget but is absent from usage, so
+            # 16 yields empty_stream or finish_reason=length. Live verification
+            # on 2026-07-19 showed 2048 works; keep generous headroom.
+            # Only an explicit release version right after "gemini-" below 2.5
+            # (gemini-2.0-flash, gemini-1.5-pro) keeps the small budget. Names
+            # without one are thinking models too: a release list left Gemini 4
+            # (thinking cannot be disabled on AI Studio) at 16 (Sentry
+            # QUILL-ROUTER-GY/GX), and requiring a version left
+            # gemini-robotics-er-2-preview and the -latest aliases there
+            # (QUILL-ROUTER-MV). The cap is free for a model that does not
+            # think: the probe asks for a one-word answer.
+            return 2048
     # Publisher/model capability is independent of the hosting provider.
     # These families exhausted 16 tokens with finish_reason=length in real
     # probes. One shared bounded budget avoids host-by-host special cases.
