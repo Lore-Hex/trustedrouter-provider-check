@@ -33,8 +33,8 @@ assert set(ADAPTED) == {"model_deadlines"}
 # sides of that one call-site adaptation so neither can drift silently.
 _CALLSITE_SOURCE_ADAPTATIONS = {
     "leaderboard.aggregate_leaderboard": {
-        "production": "d0ebeefb7a6f9113e3e44a98f9559aa6a68367823f4b62a9125f3b263f5c7403",
-        "public": "21f62a0b47e5fb0babd8682194082b0a74154531eb12d95b1c83435bb4eda527",
+        "production": "28414faf8a49476cb54496c27b3e58be0ec44a9760a667c1733bc8a23402c037",
+        "public": "b3b2fce12dd5f483c63f02671986c24f2a6fb3d05e512b033a6856b1d3775b73",
     }
 }
 
