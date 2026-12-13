@@ -732,10 +732,11 @@ def _rotation_error_type(
 
 # Source: src/trusted_router/synthetic/probes.py
 _THROUGHPUT_PROMPT = (
-    "Write a 750-word guide in English to organizing a community library. "
-    "Write five sections of about 150 words each: choosing books, arranging "
-    "shelves, lending, volunteer shifts, and events. Give a concrete example "
-    "in each section. Start directly with the guide. No preamble or word count."
+    "Draft a plain English handbook for new library volunteers. Write a heading "
+    "and a short paragraph of about four sentences for each topic, including a "
+    "practical tip. Start directly with the first heading. Topics: Welcome desk, "
+    "Library cards, Returns, Shelving, Donations, Study rooms, Computers, Story "
+    "time, Closing duties."
 )
 
 
