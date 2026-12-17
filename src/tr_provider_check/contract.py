@@ -46,7 +46,7 @@ import httpx
 #: content hash cannot dangle, whereas a branch commit disappears the moment
 #: it is squash-merged -- which is exactly how the previous pin rotted.
 UPSTREAM_REPOSITORY = "https://github.com/Lore-Hex/quill-router"
-UPSTREAM_COMMIT = "f2f2ab95dbcc6da9bd2d88f96d2f541b350e8156"
+UPSTREAM_COMMIT = "a68f9e2068ea9bd97d21f1bb6e07ab180611bb1c"
 
 
 # Public-package projection of the fields consumed by the vendored leaderboard.
@@ -740,8 +740,14 @@ _THROUGHPUT_PROMPT = (
 )
 
 
+# Source: src/trusted_router/probed_routes.py
+SINGLE_TOKEN_ROUTES = frozenset({("crusoe", "nvidia/nemotron-3.5-decision")})
+
+
 # Source: src/trusted_router/synthetic/probes.py
 def _rotation_max_tokens(provider: str, model: str) -> int:
+    if (provider, model) in SINGLE_TOKEN_ROUTES:
+        return 1
     model_l = model.lower()
     if "/o1" in model_l or "/o3" in model_l or "/o4" in model_l or "/gpt-5" in model_l:
         return 512
@@ -968,24 +974,23 @@ def _median_float(values: Sequence[float]) -> float | None:
 
 
 # Source: src/trusted_router/synthetic/leaderboard.py
-def _effective_throughput(sample: ProviderBenchmarkSample) -> float | None:
-    """Return a buffering-safe output rate for a long synthetic probe.
+def _effective_throughput(sample: ProviderBenchmarkSample) -> tuple[float | None, int | None]:
+    """Return the output rate and the elapsed time used to compute it.
 
     Rows written before the metric correction stored post-first-chunk delivery
     speed, which can be wildly inflated when an upstream buffers SSE events.
-    All long-probe rows already carry provider-reported output tokens and total
-    elapsed time, so derive the honest end-to-end rate at read time. The stored
-    speed remains a compatibility fallback for older tests or partial rows.
+    Only rates derived from reported tokens and total time at read time
+    qualify for completion statistics. Keep stored speeds for legacy rows.
     """
     if (
         sample.output_tokens > 0
         and sample.elapsed_milliseconds is not None
         and sample.elapsed_milliseconds > 0
     ):
-        return sample.output_tokens * 1000 / sample.elapsed_milliseconds
+        return sample.output_tokens * 1000 / sample.elapsed_milliseconds, sample.elapsed_milliseconds
     if sample.speed_tokens_per_second is not None and sample.speed_tokens_per_second > 0:
-        return sample.speed_tokens_per_second
-    return None
+        return sample.speed_tokens_per_second, None
+    return None, None
 
 
 # Source: src/trusted_router/synthetic/leaderboard.py
@@ -1308,12 +1313,12 @@ def aggregate_leaderboard(
             provider_ttft.setdefault(sample.provider, [])
             provider_ttfb.setdefault(sample.provider, [])
         if sample.source == "synthetic_throughput":
-            effective_tps = _effective_throughput(sample)
+            effective_tps, elapsed = _effective_throughput(sample)
             if sample.status == "success" and effective_tps is not None:
                 sustained_tps[key].append(effective_tps)
                 stats.throughput_sample_count += 1
-                if sample.elapsed_milliseconds is not None and sample.elapsed_milliseconds > 0:
-                    completion_ms[key].append(sample.elapsed_milliseconds)
+                if elapsed is not None:
+                    completion_ms[key].append(elapsed)
                     completion_output_tokens[key].append(sample.output_tokens)
             if stats.last_seen is None or sample.created_at > stats.last_seen:
                 stats.last_seen = sample.created_at
