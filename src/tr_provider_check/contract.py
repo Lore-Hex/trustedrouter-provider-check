@@ -46,7 +46,7 @@ import httpx
 #: content hash cannot dangle, whereas a branch commit disappears the moment
 #: it is squash-merged -- which is exactly how the previous pin rotted.
 UPSTREAM_REPOSITORY = "https://github.com/Lore-Hex/quill-router"
-UPSTREAM_COMMIT = "a68f9e2068ea9bd97d21f1bb6e07ab180611bb1c"
+UPSTREAM_COMMIT = "2346369860e91ac014e05e21093831f538980d2d"
 
 
 # Public-package projection of the fields consumed by the vendored leaderboard.
@@ -786,6 +786,7 @@ def _rotation_max_tokens(provider: str, model: str) -> int:
             "muse-wonder",
             "muse-ember",
             "mistral-large-4",
+            "mistral-5",
         )
     ):
         return 512
