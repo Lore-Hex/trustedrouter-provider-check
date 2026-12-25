@@ -14,6 +14,7 @@ import httpx
 from tr_provider_check.checks.assertions import assertion_for
 from tr_provider_check.checks.catalog import CatalogEvidence
 from tr_provider_check.contract import (
+    _THROUGHPUT_PROMPT,
     ProviderBenchmarkSample,
     _elapsed_ms_with_clock,
     _observe_provider_stream,
@@ -28,12 +29,9 @@ from tr_provider_check.sample import error_sample, sample_from_stream
 DEFAULT_PERF_SAMPLES = 3
 PERF_MAX_TOKENS = 512
 PERF_MINIMUM_OUTPUT_TOKENS = 128
-_ESTIMATED_INPUT_TOKENS_PER_SAMPLE = 64
-_THROUGHPUT_PROMPT = (
-    "Continue writing the lowercase word benchmark separated by single spaces "
-    "until the response token limit stops you. Do not count, explain, use "
-    "punctuation, or stop early."
-)
+# Above the prompt's own length (about 340 characters) plus a chat template, so
+# the spend estimate stays an upper bound.
+_ESTIMATED_INPUT_TOKENS_PER_SAMPLE = 128
 
 
 def _number(value: object) -> float | None:
@@ -105,7 +103,10 @@ def _spend_estimate(
         "minimum_request_usd": str(minimum),
         "estimated_cap_cost_usd": str(per_completion * sample_count),
         "observed_cost_usd": str(observed),
-        "note": "The cap estimate assumes 64 input tokens for the fixed prompt; provider tokenization can vary.",
+        "note": (
+            f"The cap estimate assumes {_ESTIMATED_INPUT_TOKENS_PER_SAMPLE} input tokens for the "
+            "fixed prompt; provider tokenization can vary."
+        ),
     }
 
 
