@@ -33,8 +33,8 @@ assert set(ADAPTED) == {"model_deadlines"}
 # sides of that one call-site adaptation so neither can drift silently.
 _CALLSITE_SOURCE_ADAPTATIONS = {
     "leaderboard.aggregate_leaderboard": {
-        "production": "d0ebeefb7a6f9113e3e44a98f9559aa6a68367823f4b62a9125f3b263f5c7403",
-        "public": "21f62a0b47e5fb0babd8682194082b0a74154531eb12d95b1c83435bb4eda527",
+        "production": "06b429dc61d12fa260a76237da0c9db55b1794b2e642246a834647a258d22485",
+        "public": "74608ea47c3f33066129dc2507f65657304bcc57ebc5396e2a2dedb8c361a7b0",
     }
 }
 
@@ -105,6 +105,7 @@ _UNHASHED_PROVENANCE_ALLOWLIST: dict[str, str] = {
     "_UNSUPPORTED_ROUTE_ERROR_TYPES": "The snapshot marker table pins this constant's complete value.",
     "_UNSUPPORTED_ROUTE_MESSAGE_MARKERS": "The snapshot marker table pins this constant's complete value.",
     "PONG_PROMPT": "The exported prompt replay pins this constant's exact value.",
+    "SINGLE_TOKEN_ROUTES": "The decision table replay pins every route with a one-token cap.",
 }
 
 
@@ -342,6 +343,9 @@ def test_extractor_replay(contract_data: dict[str, Any]) -> None:
 def test_decision_table_replay(contract_data: dict[str, Any]) -> None:
     rows = contract_data["decision_tables"]
     assert rows
+    assert contract.SINGLE_TOKEN_ROUTES == {
+        (row["provider"], row["model"]) for row in rows if row["max_tokens"] == 1
+    }
     for row in rows:
         assert (
             contract._rotation_max_tokens(row["provider"], row["model"])

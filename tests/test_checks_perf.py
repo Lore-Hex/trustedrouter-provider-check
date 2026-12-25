@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from tests.mockserver.app import HANG_GUARD_SECONDS, MockOpenAIServer
+from tr_provider_check import contract
 from tr_provider_check.checks.catalog import CatalogEvidence
 from tr_provider_check.checks.perf import run_performance_checks
 from tr_provider_check.http import GatewayClient
@@ -79,7 +80,7 @@ async def test_perf_recipe_sample_count_score_deadlines_and_spend(
     }
     spend = performance["spend_estimate"]
     assert spend["available"] is True
-    assert spend["estimated_cap_cost_usd"] == "0.002176"
+    assert spend["estimated_cap_cost_usd"] == "0.002304"
     assert spend["observed_input_tokens"] == 36
     assert spend["observed_output_tokens"] == 512
 
@@ -94,6 +95,10 @@ async def test_perf_recipe_sample_count_score_deadlines_and_spend(
         assert request.body["stream"] is True
         assert request.body["stream_options"] == {"include_usage": True}
         assert request.body["max_tokens"] == 512
+        # The long task production times, not a copy that can fall behind it.
+        assert request.body["messages"] == [
+            {"role": "user", "content": contract._THROUGHPUT_PROMPT}
+        ]
 
     samples = performance["samples"]
     assert isinstance(samples, list) and len(samples) == 2
