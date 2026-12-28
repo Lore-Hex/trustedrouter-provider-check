@@ -33,8 +33,8 @@ assert set(ADAPTED) == {"model_deadlines"}
 # sides of that one call-site adaptation so neither can drift silently.
 _CALLSITE_SOURCE_ADAPTATIONS = {
     "leaderboard.aggregate_leaderboard": {
-        "production": "01ef00f8988489d4e9a92f6186bc05ed94879cc7031b06d2c009699f93d7f504",
-        "public": "dc5d035617d955134652c9ee6c679b59ab73bef7ee82afe239cfbf77b850cc8d",
+        "production": "22fcb535b3f60200cce4a672981922d4705ad86b62105b67ea6c1fff8595b21a",
+        "public": "4a54cb816179389ea624c36d4c828fdee494b6309ba5b5ec5c120fba2e7c3fa7",
     }
 }
 
@@ -631,6 +631,21 @@ def test_grouped_starts_match_individual_samples(contract_data: dict[str, Any]) 
     assert contract.aggregate_leaderboard(
         [*rest, grouped]
     ) == contract.aggregate_leaderboard(samples)
+
+
+def test_sustained_output_floor(contract_data: dict[str, Any]) -> None:
+    row = next(
+        s
+        for s in _leaderboard_samples(contract_data["sample_fields"])
+        if s.model == "alpha/throughput-only"
+    )
+    short = dataclasses.replace(row, output_tokens=127)
+    assert contract.aggregate_leaderboard([row, short])["total_throughput_samples"] == 2
+    board = contract.aggregate_leaderboard([row, short], min_throughput_tokens=128)
+    for item in (board["models"][0], board["providers"][0]):
+        assert item["short_throughput_sample_count"] == 1
+        assert item["throughput_sample_count"] == 1
+        assert item["p50_tokens_per_second"] == 30
 
 
 def test_leaderboard_replay(contract_data: dict[str, Any]) -> None:
