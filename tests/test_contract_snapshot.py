@@ -33,8 +33,8 @@ assert set(ADAPTED) == {"model_deadlines"}
 # sides of that one call-site adaptation so neither can drift silently.
 _CALLSITE_SOURCE_ADAPTATIONS = {
     "leaderboard.aggregate_leaderboard": {
-        "production": "06b429dc61d12fa260a76237da0c9db55b1794b2e642246a834647a258d22485",
-        "public": "74608ea47c3f33066129dc2507f65657304bcc57ebc5396e2a2dedb8c361a7b0",
+        "production": "01ef00f8988489d4e9a92f6186bc05ed94879cc7031b06d2c009699f93d7f504",
+        "public": "dc5d035617d955134652c9ee6c679b59ab73bef7ee82afe239cfbf77b850cc8d",
     }
 }
 
@@ -57,6 +57,7 @@ _UNHASHED_PROVENANCE_ALLOWLIST: dict[str, str] = {
     "ModelDeadlines": "Deadline replay pins both fields for every exported policy row.",
     "ProviderModelStats": "The complete serialized leaderboard replay pins its data shape and methods.",
     "ProviderStats": "The complete serialized leaderboard replay pins its data shape and methods.",
+    "SuccessfulStarts": "Grouped starts must reproduce the individual leaderboard replay exactly.",
     "_StreamObservation": "Live mock-stream observation tests pin every observation field.",
     "_StreamUsage": "Extractor and live stream tests pin its three token fields.",
     "_median_float": "Scalar branch tests and leaderboard replay pin its behavior.",
@@ -614,6 +615,22 @@ def _leaderboard_samples(
             error_status=None,
         ),
     ]
+
+
+def test_grouped_starts_match_individual_samples(contract_data: dict[str, Any]) -> None:
+    samples = _leaderboard_samples(contract_data["sample_fields"])
+    grouped = contract.SuccessfulStarts(
+        provider=next(s.provider for s in samples if s.model == "alpha/challenger"),
+        model="alpha/challenger",
+        created_at="2026-01-01T07:40:00Z",
+        ordinary_successes=4,
+        ttft=[500, 600, 700, 800],
+        ttfb=[400, 450, 500, 550],
+    )
+    rest = [s for s in samples if s.model != grouped.model]
+    assert contract.aggregate_leaderboard(
+        [*rest, grouped]
+    ) == contract.aggregate_leaderboard(samples)
 
 
 def test_leaderboard_replay(contract_data: dict[str, Any]) -> None:
